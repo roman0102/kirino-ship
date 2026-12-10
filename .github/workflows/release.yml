@@ -1,0 +1,136 @@
+name: Release (Desktop + CLI + Chrome Extension)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: .exe
+            archive: zip
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            ext: ""
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build standalone kirino-ship CLI
+        run: cargo build --release --package kirino-ship-cli --target ${{ matrix.target }}
+      - name: Package CLI archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p out
+          BIN="target/${{ matrix.target }}/release/kirino-ship${{ matrix.ext }}"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a "out/kirino-ship-cli-${TAG}-${{ matrix.target }}.zip" "$BIN" LICENSE README.md
+          else
+            tar -czf "out/kirino-ship-cli-${TAG}-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" "kirino-ship" -C "$GITHUB_WORKSPACE" LICENSE README.md
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: out/*
+
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: windows-x64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macos-arm64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            label: macos-x64
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install frontend dependencies
+        run: pnpm --dir apps/desktop install --frozen-lockfile
+      - name: Build Tauri v2 desktop installers
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          args: --target ${{ matrix.target }}
+          tagName: ${{ github.ref_name }}
+          releaseName: "Kirino Ship ${{ github.ref_name }}"
+          releaseDraft: true
+          prerelease: false
+
+  package-extension-and-publish-cli:
+    needs: [build-cli, build-desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: cli-assets
+          merge-multiple: true
+      - name: Package Chrome / Edge Extension ZIP
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          python3 -c '
+          import os, zipfile
+          tag = os.environ["GITHUB_REF_NAME"]
+          with zipfile.ZipFile(f"cli-assets/kirino-ship-chrome-extension-{tag}.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in os.walk("extension"):
+                  for fn in files:
+                      full = os.path.join(root, fn)
+                      zf.write(full, os.path.relpath(full, "extension"))
+          '
+      - name: Upload CLI & Chrome Extension to Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" cli-assets/* --clobber

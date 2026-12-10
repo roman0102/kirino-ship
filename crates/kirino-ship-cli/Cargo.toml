@@ -1,0 +1,23 @@
+[package]
+name = "kirino-ship-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Standalone CLI for Kirino Ship — itch.io preflight audit, AppImage/WebGL packager, butler auto-pusher & Chrome extension bridge."
+
+[[bin]]
+name = "kirino-ship"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+kirino-ship-core = { path = "../kirino-ship-core" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3.13"
+zip.workspace = true

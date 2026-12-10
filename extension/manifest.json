@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Kirino Ship Helper — itch.io Assisted Form Fill",
+  "short_name": "Kirino Ship",
+  "version": "0.1.0",
+  "description": "100% local, zero-credential companion for Kirino Ship: 1-click fill itch.io store descriptions, taglines, devlogs & Display Name checklists.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Kirino Ship Helper",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:47891/*",
+    "http://localhost:47891/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://itch.io/game/edit/*",
+        "https://itch.io/game/new*",
+        "https://itch.io/dashboard/game/*/devlogs*",
+        "https://itch.io/devlogs/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kirino Ship Helper</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="ks-header">
+      <div class="ks-brand">
+        <span class="ks-logo-dot"></span>
+        <div>
+          <div class="ks-title">Kirino Ship Helper</div>
+          <div class="ks-sub" data-i18n="subtitle">itch.io 本地一键填表助手 · 零密码</div>
+        </div>
+      </div>
+      <button id="btn-lang" class="ks-chip" title="Switch language">EN / 中文</button>
+    </header>
+
+    <section class="ks-card ks-bridge-card">
+      <div class="ks-row-between">
+        <div class="ks-status-wrap">
+          <span id="bridge-dot" class="ks-dot ks-dot-idle"></span>
+          <span id="bridge-status" class="ks-status-text">正在检测本地 Kirino Ship...</span>
+        </div>
+        <button id="btn-sync-bridge" class="ks-btn-mini" data-i18n="syncBtn">同步本地</button>
+      </div>
+      <div class="ks-row-between ks-mt-8">
+        <label class="ks-file-btn">
+          <input id="file-payload" type="file" accept=".json,application/json" hidden />
+          <span data-i18n="importJson">导入 kirino-ship-payload.json</span>
+        </label>
+        <span id="payload-source" class="ks-muted">未加载</span>
+      </div>
+    </section>
+
+    <section id="summary-card" class="ks-card ks-hidden">
+      <div class="ks-row-between">
+        <strong id="sum-title" class="ks-project-name">—</strong>
+        <span id="sum-version" class="ks-ver-badge">v0.0.0</span>
+      </div>
+      <div class="ks-meta-line">
+        <span id="sum-target" class="ks-mono">—</span>
+        <span id="sum-tagline-meter" class="ks-meter">0 / 100</span>
+      </div>
+      <div id="sum-tagline-preview" class="ks-tagline-box">—</div>
+      <div class="ks-meta-line ks-mt-6">
+        <span id="sum-channels" class="ks-muted">0 channels</span>
+        <span id="sum-devlog" class="ks-muted">Devlog: —</span>
+      </div>
+    </section>
+
+    <section class="ks-actions">
+      <button id="btn-fill-store" class="ks-btn ks-btn-primary" disabled>
+        <span class="ks-btn-icon">✦</span>
+        <span data-i18n="fillStore">一键填入商店主页（标题 / 简介 / HTML）</span>
+      </button>
+      <button id="btn-fill-devlog" class="ks-btn ks-btn-secondary" disabled>
+        <span class="ks-btn-icon">✎</span>
+        <span data-i18n="fillDevlog">一键填入 Devlog 更新日志</span>
+      </button>
+      <button id="btn-toggle-overlay" class="ks-btn ks-btn-ghost" disabled>
+        <span class="ks-btn-icon">▤</span>
+        <span data-i18n="showOverlay">在页面显示 Display Name 复制浮窗</span>
+      </button>
+    </section>
+
+    <div id="feedback" class="ks-feedback ks-hidden"></div>
+
+    <footer class="ks-footer">
+      <span data-i18n="safetyNote">仅填入表单，不触碰密码与验证码 · 由你核对后点 Save</span>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,96 @@
+# Kirino Ship manifest — Real-world Kirino Go v0.8.0 example
+# Keep channel names version-free so itch.io preserves Display Name & OS checkboxes across releases!
+
+schema_version = 1
+itch_user = "kirinogo"
+itch_project = "kirino-go"
+version = "0.8.0"
+out_dir = ".ship-out"
+
+[store]
+title = "Kirino Go"
+tagline = "~5 MB Game Rule Compiler, 2D/3D Asset Studio & AI Workspace (Free 5-Engine Bridge)"
+classification = "Tools"
+description_html_file = ""
+description_html = """
+<h2>Compile your game rules, 2D/3D assets &amp; AI tools in one calm local workspace.</h2>
+<p><strong>Kirino Go (v0.8.0)</strong> is a ~5 MB, 100% local-first Game Rule Compiler, 2D/3D Asset Studio &amp; Multi-Tool AI Collaboration Workspace.</p>
+<ul>
+  <li><strong>Slack × Codex Multi-Tool Workspace</strong> — Activity Feed, To-Do List, Codex Assistant, Claude Assistant, Blender 3D &amp; Sync to Engine.</li>
+  <li><strong>5-Engine Free Bridge</strong> — Unreal Engine 5, Godot 4, Unity C#, TypeScript / TapTap Maker &amp; Roblox Luau.</li>
+</ul>
+"""
+tags = ["gamedev", "tools", "godot", "unity", "unreal-engine", "roblox"]
+website_url = "https://kirinoloot.com/go"
+
+[assets]
+cover = "store/cover-630x500.png"
+banner = "store/banner-960x280.png"
+screenshots = [
+  "store/07_activity_en.png",
+  "store/08_codex_en.png",
+  "store/09_assets_en.png",
+  "store/10_cmdk_en.png",
+]
+
+[devlog]
+title = "Kirino Go v0.8.0: Multi-Tool AI Collaboration Workspace, Kirino Purple & Mint Redesign & Guided UI (100% Free)"
+kind = "major-update"
+body_markdown_file = ""
+body_markdown = """
+We just shipped **Kirino Go v0.8.0** — introducing a Slack × Codex Multi-Tool Collaboration Workspace, Obsidian × Kirino Purple & Mint redesign, and beginner-friendly guided copy across English, 简体中文, 日本語, and 한국어!
+"""
+
+[github]
+release_repo = "roman0102/kirino-go-releases"
+tag_prefix = "v"
+
+[[channels]]
+name = "windows-desktop"
+platform = "windows"
+source = "dist/Kirino.Go_v0.8.0_x64-setup.exe"
+display_name = "Windows Installer (x64)"
+wrap = "none"
+manual_web_only = false
+launch_executable = ""
+enabled = true
+
+[[channels]]
+name = "macos-arm64-desktop"
+platform = "macos-arm64"
+source = "dist/Kirino.Go_v0.8.0_aarch64.dmg"
+display_name = "macOS Apple Silicon (ARM64)"
+wrap = "none"
+manual_web_only = false
+launch_executable = ""
+enabled = true
+
+[[channels]]
+name = "macos-x64-desktop"
+platform = "macos-x64"
+source = "dist/Kirino.Go_v0.8.0_x64.dmg"
+display_name = "macOS Intel (x64)"
+wrap = "none"
+manual_web_only = false
+launch_executable = ""
+enabled = true
+
+[[channels]]
+name = "linux-appimage-desktop"
+platform = "linux-appimage"
+source = "dist/Kirino.Go_v0.8.0_amd64.AppImage"
+display_name = "Linux Portable AppImage (itch app ready)"
+wrap = "linux-appimage-itch-zip"
+manual_web_only = false
+launch_executable = ""
+enabled = true
+
+[[channels]]
+name = "linux-deb-desktop"
+platform = "linux-deb"
+source = "dist/Kirino.Go_v0.8.0_amd64.deb"
+display_name = "Linux Debian/Ubuntu (.deb manual install)"
+wrap = "none"
+manual_web_only = true
+launch_executable = ""
+enabled = true

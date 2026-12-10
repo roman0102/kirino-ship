@@ -1,0 +1,27 @@
+[package]
+name = "kirino-ship-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Kirino Ship — 100% Free & Local itch.io Preflight, Packager, Butler Auto-Pusher & Chrome Extension Bridge"
+
+[lib]
+name = "kirino_ship_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kirino-ship-core = { path = "../../../crates/kirino-ship-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = "s"
+panic = "abort"
