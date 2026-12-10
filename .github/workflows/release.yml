@@ -83,6 +83,7 @@ jobs:
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Kirino Ship {0}', github.ref_name) || '' }}
           releaseDraft: true
           prerelease: false
+          includeUpdaterJson: false
           assetNamePattern: ${{ startsWith(github.ref, 'refs/tags/') && format('Kirino.Ship_{0}_[arch][setup][ext]', github.ref_name) || '' }}
 
   build-cli:
