@@ -9,128 +9,201 @@ on:
 permissions:
   contents: write
 
-jobs:
-  build-cli:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            ext: .exe
-            archive: zip
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            ext: ""
-            archive: tar.gz
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            ext: ""
-            archive: tar.gz
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            ext: ""
-            archive: tar.gz
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-      - name: Build standalone kirino-ship CLI
-        run: cargo build --release --package kirino-ship-cli --target ${{ matrix.target }}
-      - name: Package CLI archive
-        shell: bash
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          mkdir -p out
-          BIN="target/${{ matrix.target }}/release/kirino-ship${{ matrix.ext }}"
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            7z a "out/kirino-ship-cli-${TAG}-${{ matrix.target }}.zip" "$BIN" LICENSE README.md
-          else
-            tar -czf "out/kirino-ship-cli-${TAG}-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" "kirino-ship" -C "$GITHUB_WORKSPACE" LICENSE README.md
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cli-${{ matrix.target }}
-          path: out/*
+env:
+  CARGO_TERM_COLOR: always
 
+jobs:
   build-desktop:
+    name: Build Desktop (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            label: windows-x64
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            label: macos-arm64
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            label: macos-x64
-          - os: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            label: linux-x64
+          - label: macOS Apple Silicon (arm64)
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - label: macOS Intel (x64)
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - label: Windows (x64)
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            args: ""
+          - label: Linux (x64)
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            args: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
         with:
-          version: 10
-      - uses: actions/setup-node@v4
+          version: 12
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: "apps/desktop/src-tauri -> target"
+          key: desktop-${{ matrix.rust_target }}
+
       - name: Install Linux Tauri dependencies
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
+
       - name: Install frontend dependencies
-        run: pnpm --dir apps/desktop install --frozen-lockfile
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
       - name: Build Tauri v2 desktop installers
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: apps/desktop
-          args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_name }}
-          releaseName: "Kirino Ship ${{ github.ref_name }}"
+          args: ${{ matrix.args }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Kirino Ship {0}', github.ref_name) || '' }}
           releaseDraft: true
           prerelease: false
+          assetNamePattern: ${{ startsWith(github.ref, 'refs/tags/') && format('Kirino.Ship_{0}_[arch][setup][ext]', github.ref_name) || '' }}
 
-  package-extension-and-publish-cli:
-    needs: [build-cli, build-desktop]
-    runs-on: ubuntu-latest
+  build-cli:
+    name: Build CLI (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Apple Silicon (arm64)
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - label: macOS Intel (x64)
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            ext: ""
+            archive: tar.gz
+          - label: Windows (x64)
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            ext: .exe
+            archive: zip
+          - label: Linux (x64)
+            os: ubuntu-22.04
+            rust_target: x86_64-unknown-linux-gnu
+            ext: ""
+            archive: tar.gz
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-${{ matrix.rust_target }}
+
+      - name: Build standalone kirino-ship CLI
+        run: cargo build --release --package kirino-ship-cli --target ${{ matrix.rust_target }}
+
+      - name: Package CLI archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p out
+          BIN="target/${{ matrix.rust_target }}/release/kirino-ship${{ matrix.ext }}"
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a "out/kirino-ship-cli-${TAG}-${{ matrix.rust_target }}.zip" "$BIN" LICENSE README.md
+          else
+            tar -czf "out/kirino-ship-cli-${TAG}-${{ matrix.rust_target }}.tar.gz" -C "target/${{ matrix.rust_target }}/release" "kirino-ship" -C "$GITHUB_WORKSPACE" LICENSE README.md
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.rust_target }}
+          path: out/*
+
+  finalize-release:
+    name: Package Extension, Linux itch ZIP & Upload CLI
+    needs: [build-desktop, build-cli]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           pattern: cli-*
-          path: cli-assets
+          path: release-extras
           merge-multiple: true
+
       - name: Package Chrome / Edge Extension ZIP
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          python3 -c '
-          import os, zipfile
-          tag = os.environ["GITHUB_REF_NAME"]
-          with zipfile.ZipFile(f"cli-assets/kirino-ship-chrome-extension-{tag}.zip", "w", zipfile.ZIP_DEFLATED) as zf:
-              for root, _, files in os.walk("extension"):
-                  for fn in files:
-                      full = os.path.join(root, fn)
-                      zf.write(full, os.path.relpath(full, "extension"))
-          '
-      - name: Upload CLI & Chrome Extension to Draft Release
+        run: python3 scripts/package-extension.py "${GITHUB_REF_NAME}" release-extras
+
+      - name: Wrap Linux AppImage into itch-ready ZIP using our own kirino-ship CLI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${GITHUB_REF_NAME}" cli-assets/* --clobber
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p appimage-dl
+          if gh release download "$TAG" -p "*amd64.AppImage" -D appimage-dl; then
+            APPIMAGE=$(ls appimage-dl/*.AppImage | head -n 1)
+            APPNAME=$(basename "$APPIMAGE")
+            chmod 0755 "$APPIMAGE"
+            mkdir -p stage-itch
+            cp "$APPIMAGE" "stage-itch/$APPNAME"
+            cat > stage-itch/launch-app.sh <<EOF
+          #!/usr/bin/env sh
+          set -eu
+          DIR="\$(CDPATH= cd -- "\$(dirname -- "\$0")" && pwd)"
+          APPIMAGE="\${DIR}/${APPNAME}"
+          chmod +x "\${APPIMAGE}" 2>/dev/null || true
+          if [ ! -e /dev/fuse ] || [ ! -r /dev/fuse ] || [ ! -w /dev/fuse ] || { ! command -v fusermount3 >/dev/null 2>&1 && ! command -v fusermount >/dev/null 2>&1; }; then
+            export APPIMAGE_EXTRACT_AND_RUN=1
+          fi
+          exec "\${APPIMAGE}" "\$@"
+          EOF
+            chmod 0755 stage-itch/launch-app.sh
+            printf '[[actions]]\nname = "play"\npath = "launch-app.sh"\n' > stage-itch/.itch.toml
+            python3 - <<'PY'
+          import os, zipfile
+          tag = os.environ["GITHUB_REF_NAME"]
+          appname = next(f for f in os.listdir("stage-itch") if f.endswith(".AppImage"))
+          out_zip = f"release-extras/Kirino.Ship_{tag}_linux-appimage-itch.zip"
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for fn, mode in [(".itch.toml", 0o100644), ("launch-app.sh", 0o100755), (appname, 0o100755)]:
+                  zi = zipfile.ZipInfo(fn)
+                  zi.create_system = 3
+                  zi.external_attr = mode << 16
+                  with open(os.path.join("stage-itch", fn), "rb") as f:
+                      zf.writestr(zi, f.read(), compress_type=zipfile.ZIP_DEFLATED)
+          print("Wrapped itch-ready AppImage:", out_zip)
+          PY
+          fi
+
+      - name: Upload CLI archives, Chrome Extension & itch-ready AppImage to Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" release-extras/* --clobber
